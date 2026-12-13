@@ -4,6 +4,8 @@ Streamlit Python Application
 Compatible with: Streamlit >= 1.35.0, PyTorch, Torchvision, PIL, Google GenAI
 """
 from streamlit_option_menu import option_menu
+import numpy as np
+import math
 import os
 import io
 import time
@@ -11,8 +13,13 @@ import requests
 from datetime import datetime
 from PIL import Image
 import streamlit as st
+from validation_utils import is_valid_prediction_result
+
+
+
 
 # Safe import of solutions database
+
 try:
     from solutions import SOLUTIONS_DATABASE, CLASS_NAMES, get_solution
 except ImportError:
@@ -414,62 +421,9 @@ st.markdown("""
         color: white;
     }
     header, #MainMenu, footer {visibility: hidden;}
-
-    /* ===================== MOBILE (phone, 640px tak) =====================
-       Ye rules sirf chhoti screen pe lagte hain, Windows/laptop pe nahi. */
-    @media (max-width: 640px) {
-        .block-container {
-            padding: 1rem 0.75rem 6rem 0.75rem !important;
-        }
-        h1 { font-size: 1.6rem !important; line-height: 1.25 !important; }
-        h2 { font-size: 1.3rem !important; line-height: 1.3 !important; }
-        h3 { font-size: 1.1rem !important; }
-        .brand-title { font-size: 18px; }
-        .hero-container { padding: 20px; border-radius: 18px; margin-bottom: 18px; }
-        .hero-title { font-size: 24px; }
-        .hero-sub { font-size: 14px; margin-bottom: 16px; }
-        .bulletin-card, .service-card, .sample-card { padding: 14px 16px; }
-        .chat-header-box { flex-wrap: wrap; gap: 8px; padding: 12px 14px; }
-        .stButton>button { min-height: 46px; }
-        div[data-testid="stDataFrame"], .stTable { overflow-x: auto; max-width: 100%;
-         .st-key-bottom_dock {
-            position: fixed !important;
-            left: 0; right: 0; bottom: 0;
-            z-index: 9999;
-            background: #ffffff;
-            border-top: 1px solid #dcfce7;
-            box-shadow: 0 -2px 10px rgba(0,0,0,0.08);
-            padding: 6px 8px calc(6px + env(safe-area-inset-bottom)) 8px;
-        }
-        .st-key-bottom_dock [data-testid="stHorizontalBlock"] {
-            flex-direction: row !important;
-            flex-wrap: nowrap !important;
-            gap: 4px !important;
-            align-items: center !important;
-        }
-        .st-key-bottom_dock [data-testid="stColumn"],
-        .st-key-bottom_dock [data-testid="column"] {
-            min-width: 0 !important;
-            width: auto !important;
-            flex: 1 1 0 !important;
-        }
-        .st-key-bottom_dock .stButton > button {
-            min-height: 48px;
-            padding: 4px 2px;
-            font-size: 11px;
-            line-height: 1.1;
-            white-space: pre-line;
-            border-radius: 14px;
-        }
-
-        /* Header: upar ka bada "Scan Leaf" button phone pe chhupao
-           (nav aur dock mein Scan pehle se hai) */
-        .st-key-btn_top_scan { display: none !important; }
-        .st-key-btn_signin button { min-height: 42px; }
-    }
 </style>
-        
 """, unsafe_allow_html=True)
+
 # ---------------------------------------------------------
 # Session State Initialization
 # ---------------------------------------------------------
@@ -490,51 +444,21 @@ if 'chat_messages' not in st.session_state:
         {"role": "assistant", "content": "Namaste! I am Dr. Green, your AI Agronomist and Plant Pathologist. How can I assist you with your crops today?"}
     ]
 
+# Tumhara Clerk Sign-In Link
+CLERK_SIGN_IN_URL = "https://moving-lamprey-8299.accounts.dev/sign-in?redirect_url=http://localhost:8501"
+
 # ---------------------------------------------------------
-# AUTHENTICATION & LOGIN GATE (100% WORKING ON MOBILE & CLOUD)
+# 1. Clerk Login Detector (Jab user login karke wapas aaye)
 # ---------------------------------------------------------
-if not st.session_state.get('is_logged_in', False):
-    st.markdown("<br>", unsafe_allow_html=True)
-    
-    c_left, c_mid, c_right = st.columns([1, 1.8, 1])
+qp = st.query_params
+if "auth" in qp or "logged_in" in qp or "__clerk_status" in qp or "session" in qp:
+    st.session_state['is_logged_in'] = True
+    st.session_state['farmer_name'] = "Prajwal"
+    st.query_params.clear()
+    st.rerun()
 
-    with c_mid:
-        # Centered Brand Card
-        st.markdown("""
-<div style="background:#ffffff;border:1px solid #e5e7eb;border-radius:28px;padding:35px 25px;text-align:center;box-shadow:0 12px 35px rgba(0,0,0,0.06);margin-bottom:15px;">
-    <div style="background:linear-gradient(135deg,#0d6838 0%,#16a34a 100%);width:84px;height:84px;border-radius:24px;display:flex;align-items:center;justify-content:center;font-size:44px;margin:0 auto 16px auto;color:white;box-shadow:0 8px 22px rgba(13,104,56,0.35);">
-        🌿
-    </div>
-    <h1 style="margin:0;font-weight:900;color:#111827;font-size:30px;letter-spacing:-0.5px;">LeafGuard AI</h1>
-    <p style="margin:4px 0 12px 0;color:#0d6838;font-weight:700;font-size:15px;">Plant Doctor & Crop Assistant</p>
-    <p style="color:#6b7280;font-size:13.5px;line-height:1.5;margin:0 auto 20px auto;max-width:380px;">
-        AI crop diagnostics, real-time fungal weather radar & precision chemical tank-mix advisory.
-    </p>
-</div>
-""", unsafe_allow_html=True)
-
-        # In-App Clean Login Form (Works 100% on Mobile & PC)
-        with st.container():
-            st.markdown("<div style='font-weight:700; font-size:14px; color:#374151; margin-bottom:6px;'>Farmer Sign In:</div>", unsafe_allow_html=True)
-            login_name = st.text_input("Your Name / Kisan Ka Naam:", value=st.session_state.get('farmer_name', 'Prajwal'), placeholder="Enter your name...")
-            login_state = st.selectbox("Your State / Rajya:", ["Karnataka", "Maharashtra", "Uttar Pradesh", "Punjab", "Gujarat", "Andhra Pradesh", "Tamil Nadu", "Rajasthan", "Madhya Pradesh", "Bihar"], index=0)
-            
-            # Big Green Sign In Button
-            if st.button("Sign In & Enter Dashboard ➔", type="primary", use_container_width=True):
-                st.session_state['is_logged_in'] = True
-                st.session_state['farmer_name'] = login_name if login_name.strip() else "Prajwal"
-                st.session_state['farmer_state'] = login_state
-                st.rerun()
-
-            st.markdown("<div style='text-align:center; margin:15px 0 10px 0; color:#9ca3af; font-size:12px;'>── OR ──</div>", unsafe_allow_html=True)
-            
-            # Optional Clerk External Login
-            st.link_button("🔐 Continue with Clerk (Google / Phone)", "https://moving-lamprey-8299.accounts.dev/sign-in", use_container_width=True)
-            
-            st.markdown("<div style='text-align:center; font-size:11.5px; color:#9ca3af; margin-top:15px;'>🔒 End-to-End Encrypted &bull; Instant Access</div>", unsafe_allow_html=True)
-
-    # 🛑 YAHAN STOP: Jab tak user Sign In nahi karega, dashboard nahi aayega!
-    st.stop()
+# Tumhara Asli Clerk Sign-In URL
+CLERK_SIGN_IN_URL = "https://moving-lamprey-8299.accounts.dev/sign-in?redirect_url=http%3A%2F%2Flocalhost%3A8501%2F%3Fauth%3Dsuccess"
 
 # ---------------------------------------------------------
 # 2. FULL-PAGE WELCOME SPLASH SCREEN (BADA LOGO + GREEN SIGN IN ➔)
@@ -712,17 +636,7 @@ class PlantDiseaseHybridModel(nn.Module):
         fused = torch.cat([f1, f2], dim=1)
         return self.classifier(fused)
 
-# Auto-Download Model on Streamlit Cloud if not present
-    weight_file = 'best_model.pth'
-    if not os.path.exists(weight_file):
-        MODEL_URL = "https://github.com/PrajwalBiradar11/leafguard-ai/releases/download/v1.0/best_model.pth"  # <-- Yahan apna copied link daalo
-        try:
-            with st.spinner("Downloading 46-Class AI Model Weights from GitHub Release..."):
-                import urllib.request
-                urllib.request.urlretrieve(MODEL_URL, weight_file)
-        except Exception as e:
-            print(f"Download Error: {e}")
-            
+
 def run_leaf_inference(pil_image: Image.Image):
     base_dir = os.path.dirname(os.path.abspath(__file__))
     possible_paths = [
@@ -789,11 +703,121 @@ def run_leaf_inference(pil_image: Image.Image):
                 return results
 
         except Exception as e:
-            print(f"❌ Model Execution Error: {e}")
-            st.error(f"⚠️ Model Execution Error: {e}")
+            print(f"Model Execution Error: {e}")
+            st.error("Prediction failed. Please try again or contact support.")
+            return None
+
+        if not TORCH_AVAILABLE:
+            st.error("PyTorch is not available. Prediction cannot be performed.")
+            return None
+
+        if not weight_file:
+            st.error("Trained model file was not found. Please contact support.")
+    return None
 
     # Fallback only if model is missing
     return [("Corn_(maize)___healthy", 85.0), ("Tomato___healthy", 10.0), ("Potato___healthy", 5.0)]
+
+
+# ---------------------------------------------------------
+# PHOTO QUALITY & "IS THIS A LEAF?" CHECK
+# ---------------------------------------------------------
+def check_image_quality(pil_img):
+    # Thresholds (apni photos se tune kar sakte ho)
+    BLUR_BAD, BLUR_WARN = 20, 60
+    PLANT_MIN = 10          # hare / peele-hare pixels ka minimum %
+    TOO_DARK, TOO_BRIGHT = 45, 225
+    MIN_SIDE = 120
+
+    img = pil_img.convert("RGB")
+    w, h = img.size
+    problems = []
+
+    if max(w, h) > 512:
+        s = 512 / max(w, h)
+        small = img.resize((max(1, int(w * s)), max(1, int(h * s))))
+    else:
+        small = img
+
+    gray = np.asarray(small.convert("L"), dtype=np.float32)
+
+    # 1) Blur: variance of Laplacian (kam value = dhundhli photo)
+    if gray.shape[0] > 3 and gray.shape[1] > 3:
+        lap = (-4 * gray[1:-1, 1:-1] + gray[:-2, 1:-1] + gray[2:, 1:-1]
+               + gray[1:-1, :-2] + gray[1:-1, 2:])
+        blur_score = float(lap.var())
+    else:
+        blur_score = 0.0
+
+    # 2) Brightness
+    brightness = float(gray.mean())
+
+    # 3) Hare / peele-hare pixels ka % (PIL HSV: H 0-255)
+    hsv = np.asarray(small.convert("HSV"), dtype=np.float32)
+    H, S, V = hsv[..., 0], hsv[..., 1], hsv[..., 2]
+    plant_mask = (H >= 25) & (H <= 120) & (S >= 40) & (V >= 40)
+    green_pct = float(plant_mask.mean() * 100)
+
+    if min(w, h) < MIN_SIDE:
+        problems.append(("bad", "small"))
+    if brightness < TOO_DARK:
+        problems.append(("warn", "dark"))
+    elif green_pct < PLANT_MIN:          # andheri photo mein ye check bharosemand nahi
+        problems.append(("bad", "not_leaf"))
+    if brightness > TOO_BRIGHT:
+        problems.append(("warn", "bright"))
+    if blur_score < BLUR_BAD:
+        problems.append(("bad", "blur"))
+    elif blur_score < BLUR_WARN:
+        problems.append(("warn", "blur_mild"))
+
+    return {"blur_score": blur_score, "brightness": brightness, "green_pct": green_pct,
+            "width": w, "height": h, "problems": problems}
+
+
+ISSUE_TEXT = {
+    "small":     "📏 Photo bahut chhoti hai. Camera ki original size wali photo lo.",
+    "dark":      "🌑 Photo bahut andheri hai. Din ki roshni mein photo lo.",
+    "bright":    "☀️ Photo bahut zyada chamkili hai. Seedhi tez dhoop ya flash se bacho.",
+    "not_leaf":  "🍃 Ye photo kisi patte ki nahi lag rahi (jaise janwar, insaan ya koi aur cheez). Kripya fasal ke patte ki photo upload karo.",
+    "blur":      "🌫️ Photo bahut dhundhli (blur) hai. Haath sthir rakho aur camera ko focus hone do.",
+    "blur_mild": "🌫️ Photo thodi dhundhli hai. Saaf photo se result zyada sahi aata hai.",
+}
+
+
+def render_quality_feedback(qc):
+    """Messages dikhata hai. True = 'Analyze' button band rakho."""
+    if not qc["problems"]:
+        st.success("✅ Photo saaf hai. Ab Analyze kar sakte ho.")
+        return False
+
+    has_bad = any(sev == "bad" for sev, _ in qc["problems"])
+    lines = "\n".join(f"- {ISSUE_TEXT[code]}" for _, code in qc["problems"])
+    header = ("🚫 **Is photo se sahi result nahi milega.**" if has_bad
+              else "⚠️ **Photo thodi behtar ho sakti hai.**")
+    (st.error if has_bad else st.warning)(
+        f"{header}\n\n{lines}\n\n"
+        "**Kripya ek saaf photo upload karo / Please upload a clear photo of a single leaf.**"
+    )
+
+    st.markdown("""
+<div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:12px;padding:12px 16px;margin:8px 0;font-size:13.5px;color:#14532d;line-height:1.6;">
+<b>📸 Achhi photo kaise lein:</b><br>
+• Sirf <b>ek patta</b>, poora frame mein dikhna chahiye<br>
+• <b>Din ki roshni</b> mein lo, flash band rakho<br>
+• Patte se <b>15-20 cm</b> door rakho, aur focus hone ke baad click karo<br>
+• Peeche saaf background (haath ya zameen)<br>
+• Bimar hissa saaf dikhna chahiye
+</div>
+""", unsafe_allow_html=True)
+
+    if has_bad:
+        force = st.checkbox(
+            "Phir bhi analyze karo (mujhe pata hai ye patte ki photo hai)",
+            key=f"force_{qc['blur_score']:.1f}_{qc['green_pct']:.1f}",
+        )
+        return not force
+    return False
 # =========================================================
 # 1. HOME VIEW
 # =========================================================
@@ -964,25 +988,68 @@ elif current_page == "Scan Leaf":
             uploaded_file = camera_file
             
     if uploaded_file is not None:
-        image = Image.open(uploaded_file).convert("RGB")
+        try:
+            uploaded_file.seek(0)
+
+            with Image.open(uploaded_file) as uploaded_image:
+                image_format = uploaded_image.format
+                uploaded_image.load()
+                image = uploaded_image.convert("RGB")
+
+        except Exception:
+            st.error(
+                "Invalid or corrupted image. "
+                "Please upload a valid JPG, PNG, or WEBP file."
+            )
+            st.stop()
+
+        if image_format not in {"JPEG", "PNG", "WEBP"}:
+            st.error(
+                "Unsupported image format. "
+                "Please upload JPG, PNG, or WEBP."
+            )
+            st.stop()
         col_i1, col_i2 = st.columns([1, 1])
         with col_i1:
             st.image(image, caption="Captured Leaf Sample", use_container_width=True)
         with col_i2:
-            st.success("✅ Image loaded and ready for deep neural network analysis.")
-            if st.button(t.get('analyze_btn', '🔍 Analyze Crop Leaf Now'), type="primary", use_container_width=True):
-                with st.spinner("Analyzing foliar lesions and cross-referencing ICAR pathology database..."):
-                    time.sleep(0.6)
-                    top3_res = run_leaf_inference(image)
-                    st.session_state['top3_preds'] = top3_res
+                       qc = check_image_quality(image)
+        blocked = render_quality_feedback(qc)
+        with st.expander("🔧 Photo check scores (tuning ke liye)"):
+                st.write({k: (round(v, 1) if isinstance(v, float) else v)
+                          for k, v in qc.items() if k != "problems"})
+        analyze_clicked = st.button(
+                t.get('analyze_btn', '🔍 Analyze Crop Leaf Now'),
+                type="primary", use_container_width=True, disabled=blocked,
+            )
+        if analyze_clicked:
+            with st.spinner("Analyzing foliar lesions and cross-referencing ICAR pathology database..."):
+                time.sleep(0.6)
 
-                    best_c, best_p = top3_res[0]
-                    dmg_pct, healthy_pct, stage_info = calculate_foliar_damage(image, "healthy" in best_c.lower())
-                    st.session_state['severity_metrics'] = (dmg_pct, healthy_pct, stage_info)
+                top3_res = run_leaf_inference(image)
+
+                if not is_valid_prediction_result(top3_res):
+                    st.error(
+                        "Invalid prediction result received. "
+                        "Please try again."
+                    )
+                    st.stop()
+
+                st.session_state['top3_preds'] = top3_res
+
+                best_c, best_p = top3_res[0]
+
+                dmg_pct, healthy_pct, stage_info = calculate_foliar_damage(
+                    image, "healthy" in best_c.lower()
+                )
+
+                st.session_state['severity_metrics'] = (
+                    dmg_pct, healthy_pct, stage_info
+                )
 
                     # Save to History
-                    c_sol = get_solution(best_c)
-                    st.session_state['scan_history'].insert(0, {
+                c_sol = get_solution(best_c)
+                st.session_state['scan_history'].insert(0, {
                         "date": datetime.now().strftime("%Y-%m-%d %I:%M %p"),
                         "crop": c_sol.get("crop", "Plant"),
                         "disease": c_sol.get("disease", best_c),
@@ -994,6 +1061,11 @@ elif current_page == "Scan Leaf":
         top3 = st.session_state['top3_preds']
         best_pred, best_conf = top3[0]
         solution = get_solution(best_pred)
+        if best_conf < 60:
+            st.warning(
+                f"🤔 The model is not confident about this photo (confidence: only {best_conf:.0f}%). "
+                "Please upload a clear, focused, close-up photo of a single leaf."
+            )
         dmg_pct, healthy_pct, stage_info = st.session_state.get('severity_metrics', (28, 72, "Stage 2 (Moderate)"))
 
         st.markdown("---")
@@ -1242,11 +1314,6 @@ elif current_page == "AI Doctor":
             </div>
         """, unsafe_allow_html=True)
 
-    # 2. Check if Voice Input was received from Browser Mic
-    voice_query_received = None
-    if "voice_text" in st.query_params:
-        voice_query_received = st.query_params.get("voice_text")
-        st.query_params.clear()
 
     # 3. Settings Expander
     configured_key = "AQ.Ab8RN6LYD8VkZ0M3RGqNDVsQsritcRcLVPtD3i064v6KyPJWSQ"
@@ -1255,87 +1322,7 @@ elif current_page == "AI Doctor":
     except Exception:
         effective_key = os.environ.get("GEMINI_API_KEY", configured_key)
 
-    with st.expander("🔑 AI Doctor Key & Chat Settings", expanded=False):
-        api_key_input = st.text_input("Enter or Change Gemini API Key:", value=effective_key, type="password")
-        if api_key_input:
-            effective_key = api_key_input
-            os.environ["GEMINI_API_KEY"] = api_key_input
-        if st.button("Clear Chat History", key="btn_clear_chat"):
-            st.session_state['chat_messages'] = [
-                {"role": "assistant", "content": f"Namaste {st.session_state.get('farmer_name', 'Farmer')}! I am Dr. Green. Aap bol kar ya likh kar apni fasal ke baare me pooch sakte hain!"}
-            ]
-            st.rerun()
 
-    # 4. LIVE BROWSER SPEECH-TO-TEXT MICROPHONE BUTTON (HTML5 Web Speech API)
-    st.markdown("""
-        <div style="background:#ffffff; border:1.5px dashed #16a34a; border-radius:16px; padding:16px 20px; margin-bottom:18px; text-align:center;">
-            <div style="font-weight:700; font-size:14px; color:#166534; margin-bottom:8px;">
-                🎙️ Bol Kar Sawal Poochein (Hindi / English / Any Language):
-            </div>
-            <button id="micBtn" onclick="startVoiceRecognition()" style="
-                background: linear-gradient(135deg, #0d6838 0%, #16a34a 100%);
-                color: white;
-                border: none;
-                font-weight: 800;
-                font-size: 15px;
-                padding: 12px 28px;
-                border-radius: 25px;
-                cursor: pointer;
-                box-shadow: 0 4px 15px rgba(13,104,56,0.3);
-                transition: transform 0.2s;
-            ">
-                🎤 Click & Speak (Mic Chalu Karein)
-            </button>
-            <div id="micStatus" style="font-size:12.5px; color:#6b7280; margin-top:8px;">Click the button and start speaking in your language...</div>
-        </div>
-
-        <script>
-        function startVoiceRecognition() {
-            var btn = document.getElementById("micBtn");
-            var status = document.getElementById("micStatus");
-
-            if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
-                status.innerHTML = "❌ Speech Recognition not supported in this browser. Please use Google Chrome.";
-                return;
-            }
-
-            var SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-            var recognition = new SpeechRecognition();
-            
-            // Set language to Auto / Indian English / Hindi mix
-            recognition.lang = 'hi-IN';
-            recognition.interimResults = false;
-            recognition.maxAlternatives = 1;
-
-            btn.style.background = "#dc2626";
-            btn.innerHTML = "🔴 Listening... (Abhi Boliye)";
-            status.innerHTML = "🎧 Sun raha hoon... Bolne ke baad 2 second rukiye.";
-
-            recognition.onresult = function(event) {
-                var transcript = event.results[0][0].transcript;
-                status.innerHTML = "✅ Samajh gaya: <i>'" + transcript + "'</i> (Sending to Doctor...)";
-                btn.innerHTML = "⏳ Sending...";
-                
-                // Send transcribed voice to Streamlit
-                var url = window.parent.location.href.split('?')[0];
-                window.parent.location.href = url + '?voice_text=' + encodeURIComponent(transcript);
-            };
-
-            recognition.onerror = function(event) {
-                btn.style.background = "#0d6838";
-                btn.innerHTML = "🎤 Click & Speak (Mic Chalu Karein)";
-                status.innerHTML = "⚠️ Mic error: " + event.error + ". Please allow microphone permission.";
-            };
-
-            recognition.onend = function() {
-                btn.style.background = "#0d6838";
-                btn.innerHTML = "🎤 Click & Speak (Mic Chalu Karein)";
-            };
-
-            recognition.start();
-        }
-        </script>
-    """, unsafe_allow_html=True)
 
     # 5. Display Previous Chat Messages
     for msg in st.session_state['chat_messages']:
@@ -1386,15 +1373,16 @@ CRITICAL INSTRUCTIONS:
         if effective_key:
             try:
                 if GENAI_AVAILABLE == True:
+                                          
                     client = genai.Client(api_key=effective_key)
                     resp = client.models.generate_content(
-                        model='gemini-2.5-flash',
+                        model='gemini-3.8-flash',
                         contents=f"{system_instruction}\n\nFarmer Question: {prompt_text}"
                     )
                     reply_out = resp.text
                 elif GENAI_AVAILABLE == "legacy":
                     legacy_genai.configure(api_key=effective_key)
-                    m = legacy_genai.GenerativeModel("gemini-1.5-flash")
+                    m = legacy_genai.GenerativeModel("gemini-3.8-flash")
                     resp = m.generate_content(f"{system_instruction}\n\nQuestion: {prompt_text}")
                     reply_out = resp.text
             except Exception:
@@ -1423,7 +1411,9 @@ CRITICAL INSTRUCTIONS:
         return reply_out
 
     # 8. Handle User Input (Voice Mic OR Click Chip OR Chat Input)
-    user_query = voice_query_received or selected_chip_query or st.chat_input(t.get('ai_placeholder', 'Type or speak: e.g. Tomato late blight ka ilaj kya hai?'))
+    user_query = selected_chip_query or st.chat_input(t.get('ai_placeholder', 'Type here...'))
+
+   
 
     if user_query:
         st.session_state['chat_messages'].append({"role": "user", "content": user_query})
@@ -1584,27 +1574,93 @@ elif current_page == "Crop Visualizer":
     crop_inspect = st.selectbox("Select Crop to Inspect:", ["Tomato", "Potato", "Apple", "Grape", "Corn"])
     severity_slider = st.slider("Foliar Infection Progression (Severity %):", min_value=0, max_value=100, value=35, step=5)
 
+       # --- Crop-Specific Data Helper (SOLUTIONS_DATABASE + Custom Crop Profiles) ---
+    CROP_PROFILES = {
+        "Mango": {
+            "pathogen": "Colletotrichum gloeosporioides / Oidium mangiferae / Xanthomonas citri",
+            "early_action": "Prune crowded/shaded interior twigs for airflow and apply preventive copper oxychloride (2.5 g/L).",
+            "mid_action": "Spray Carbendazim (1 g/L) or Hexaconazole (1 ml/L) for fungal spots, or wettable sulfur (2 g/L) for powdery mildew.",
+            "severe_action": "Remove heavily infected panicles/leaves from the orchard, avoid excess nitrogen, and apply targeted systemic fungicide/bactericide spray.",
+            "anatomy_note": "Waxy mango cuticle resists light splashes, but high humidity and dense canopy trap spores near stomata and young flush."
+        },
+        "Potato": {
+            "pathogen": "Phytophthora infestans (Late Blight) / Alternaria solani (Early Blight)",
+            "early_action": "Hill up soil around tubers to prevent spore wash-down and apply preventive Mancozeb (2.5 g/L).",
+            "mid_action": "Spray Cymoxanil + Mancozeb (2.5 g/L) or Azoxystrobin (1 ml/L) every 7–10 days during cool/humid weather.",
+            "severe_action": "Destroy severely blighted foliage/haulms to protect tubers, stop overhead irrigation, and isolate infected patches.",
+            "anatomy_note": "Cool moisture favors Phytophthora zoospores entering stomata and spreading rapidly through leaf mesophyll."
+        },
+        "Tomato": {
+            "pathogen": "Alternaria solani / Septoria lycopersici / Xanthomonas spp.",
+            "early_action": "Stake plants off the soil, mulch base to stop splash infection, and spray Neem oil (4 ml/L) or Mancozeb (2 g/L).",
+            "mid_action": "Apply Chlorothalonil or Mancozeb (2.5 g/L); if bacterial spot is present, use copper hydroxide + streptocycline as advised locally.",
+            "severe_action": "Prune lower diseased leaves immediately, avoid wetting foliage during watering, and remove heavily infected plants.",
+            "anatomy_note": "Thin tomato epidermis allows fast lesion spread once spores penetrate moist leaf surfaces."
+        },
+        "Apple": {
+            "pathogen": "Venturia inaequalis (Apple Scab) / Podosphaera leucotricha (Powdery Mildew)",
+            "early_action": "Rake and compost fallen leaves to cut overwintering inoculum; apply preventive captan or mancozeb at early bud/leaf stage.",
+            "mid_action": "Use recommended scab/mildew fungicide rotation based on orchard stage and wet-period hours.",
+            "severe_action": "Prune mildewed shoots/infected spurs and sanitize tools between cuts to limit secondary spread.",
+            "anatomy_note": "Scab lesions develop just beneath the cuticle before rupturing it, exposing underlying epidermal cells."
+        },
+        "Grape": {
+            "pathogen": "Plasmopara viticola (Downy Mildew) / Erysiphe necator (Powdery Mildew)",
+            "early_action": "Maintain canopy airflow and apply preventive Mancozeb or copper protectant at early shoot/leaf stage.",
+            "mid_action": "Use targeted fungicide rotation based on vineyard stage and humidity risk, avoiding excess nitrogen flush.",
+            "severe_action": "Prune heavily infected leaves/shoots away from the vineyard and improve vine ventilation.",
+            "anatomy_note": "Downy mildew infects via lower-surface stomata and produces white downy growth on abaxial leaf tissue."
+        },
+        "Corn": {
+            "pathogen": "Exserohilum turcicum (Turcicum Leaf Blight) / Puccinia sorghi (Common Rust)",
+            "early_action": "Ensure balanced NPK nutrition (avoid excess urea) and monitor lower/middle leaves.",
+            "mid_action": "Spray Mancozeb (2.5 g/L) or Propiconazole (1 ml/L) if lesions cross ear-leaf level during humid weather.",
+            "severe_action": "Manage crop residue post-harvest and choose resistant hybrids in the next season.",
+            "anatomy_note": "Long lesions run along leaf veins, reducing photosynthetic area and grain filling."
+        }
+    }
+
+    crop_key = crop_inspect.split(" ")[0].lower()
+    matched_diseases = []
+    for cls_name, info in SOLUTIONS_DATABASE.items():
+        if isinstance(info, dict):
+            c_name = str(info.get("crop", cls_name)).lower()
+            if crop_key in c_name or crop_key in cls_name.lower():
+                matched_diseases.append(info.get("disease", cls_name))
+
+    profile = CROP_PROFILES.get(crop_inspect, {
+        "pathogen": f"Fungal / Bacterial pathogens affecting {crop_inspect}",
+        "early_action": f"Maintain field sanitation, balanced fertilization, and monitor {crop_inspect} foliage weekly.",
+        "mid_action": f"Apply crop-appropriate protectant/systemic treatment recommended for {crop_inspect} at label dosage.",
+        "severe_action": f"Isolate/prune severely affected {crop_inspect} tissue and consult local KVK agronomist for targeted spray.",
+        "anatomy_note": f"Pathogens enter {crop_inspect} leaves via stomata, wounds, or cuticle and disrupt water/nutrient transport."
+    })
+
+    st.progress(min(max(int(severity_slider), 0), 100), text=f"{crop_inspect} Severity Level: {severity_slider}%")
+
     v_col1, v_col2 = st.columns(2)
     with v_col1:
         st.subheader("🔬 Simulated Foliar Status")
+        if matched_diseases:
+            st.caption("Tracked conditions: " + ", ".join(matched_diseases[:4]))
+
         if severity_slider < 15:
-            st.success("🟢 Mild / Early Stage: Superficial chlorotic micro-specks. Plant defense mechanisms active.")
-            st.markdown("✨ **Recommended Action:** Preventive spray of cold-pressed neem oil or *Bacillus subtilis*.")
+            st.success(f"🟢 Mild / Early Stage ({severity_slider}%): {crop_inspect} canopy mostly healthy; watch for early spots.")
+            st.markdown(f"⚡ **Recommended Action:** {profile['early_action']}")
         elif severity_slider < 60:
-            st.warning("🟡 Moderate Infection: Concentric necrosis rings spreading across parenchymal leaf veins.")
-            st.markdown("⚡ **Recommended Action:** Intervene with systemic broad-spectrum fungicide (e.g. Difenoconazole or Mancozeb).")
+            st.warning(f"🟡 Moderate Infection ({severity_slider}%): Active lesion spread across {crop_inspect} leaf tissue.")
+            st.markdown(f"⚡ **Recommended Action:** {profile['mid_action']}")
         else:
-            st.error("🔴 Severe Necrosis: Vascular collapse and fungal mycelium sporulation. High spore drift risk.")
-            st.markdown("🚨 **Urgent Action:** Strip diseased lower leaves immediately, burn infected haulms, and apply translaminar fungicide.")
+            st.error(f"🔴 Severe Necrosis ({severity_slider}%): Heavy foliar damage; urgent containment needed for {crop_inspect}.")
+            st.markdown(f"🚨 **Urgent Action:** {profile['severe_action']}")
 
     with v_col2:
         st.subheader("🌿 Cellular Leaf Anatomy Guide")
-        st.markdown("""
-        * **Cuticle & Epidermis:** First mechanical barrier. Fungal haustoria penetrate weak spots formed by insect bites or rain splash.
-        * **Palisade Mesophyll:** Primary photosynthetic layer. Chlorosis here directly lowers crop yield and sugar accumulation.
-        * **Vascular Bundles (Xylem/Phloem):** Fungal toxins translocate via xylem; systemic fungicides must enter sap flow to halt spread.
-        * **Stomata:** Natural entry pores for *Phytophthora* and *Bacterial Spot* pathogens during morning dew hours.
-        """)
+        st.markdown(f"* **Primary Pathogens ({crop_inspect}):** {profile['pathogen']}")
+        st.markdown(f"* **Cuticle & Epidermis:** {profile['anatomy_note']}")
+        st.markdown("* **Palisade Mesophyll:** Primary photosynthetic layer. Chlorosis here directly lowers crop yield and sugar accumulation.")
+        st.markdown("* **Vascular Bundles (Xylem/Phloem):** Fungal toxins translocate via xylem; systemic fungicides must enter sap flow to halt spread.")
+        st.markdown("* **Stomata:** Natural entry pores for *Phytophthora* and *Bacterial Spot* pathogens during morning dew hours.")
 
 
 # =========================================================
@@ -1624,16 +1680,7 @@ elif current_page == "38-Class Guide":
 
     for cls_name in classes_to_show[:12]:  # Show top 12 per page
         info = get_solution(cls_name)
-        with st.expander(f"🌱 {info.get('crop')} - {info.get('disease')}"):
-            st.markdown(f"**Pathogen:** `{info.get('pathogen')}` &bull; **Severity:** `{info.get('severity')}`")
-            st.markdown(f"**Symptoms:** {info.get('symptoms', info.get('description'))}")
-            st.markdown(f"**🧪 Chemical:** {info.get('chemical', info.get('chemical_treatment'))}")
-            st.markdown(f"**🍃 Organic:** {info.get('organic', info.get('organic_treatment'))}")
-            st.markdown(f"**🛡️ Prevention:** {info.get('prevention')}")
-            if st.button(f"Diagnose {info.get('disease')} Now", key=f"enc_{cls_name}"):
-                st.session_state['top3_preds'] = [(cls_name, 96.2)]
-                st.session_state['current_nav'] = "Scan Leaf"
-                st.rerun()
+       
 
 
 # =========================================================

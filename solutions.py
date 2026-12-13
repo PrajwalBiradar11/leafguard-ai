@@ -465,6 +465,14 @@ CLASS_NAMES = [
     "Tomato___Tomato_Yellow_Leaf_Curl_Virus",
     "Tomato___Tomato_mosaic_virus",
     "Tomato___healthy"
+    "Mango___Anthracnose",
+    "Mango___Bacterial_Canker",
+    "Mango___Cutting_Weevil",
+    "Mango___Die_Back",
+    "Mango___Gall_Midge",
+    "Mango___Healthy",
+    "Mango___Powdery_Mildew",
+    "Mango___Sooty_Mould"
 ]
 
 def get_solution(class_name: str) -> dict:
@@ -514,3 +522,98 @@ def get_solution(class_name: str) -> dict:
         "Monitoring: Inspect lower leaf surfaces every 4-5 days during humid or cloudy weather."
     ]
     return result
+# =========================================================
+    # 🥭 MANGO (AAM) AGRICULTURAL ADVISORY DATABASE (8 CLASSES)
+    # =========================================================
+    {"Mango___Anthracnose": {
+        "crop": "Mango (Aam)",
+        "disease": "Anthracnose (Black Leaf Spot)",
+        "pathogen": "Colletotrichum gloeosporioides (Fungus)",
+        "severity": "High",
+        "symptoms": "Dark brown to black necrotic spots with chlorotic yellow halos on leaves and young shoots, expanding into irregular blighted patches.",
+        "chemical_treatment": "Spray Copper Oxychloride 50 WP (3 g/L) or Carbendazim 50 WP (1 g/L) or Azoxystrobin 23 SC (1 ml/L).",
+        "organic_treatment": "Spray cold-pressed neem oil 10,000 ppm (5 ml/L) mixed with mild soap. Apply Trichoderma viride to foliage.",
+        "prevention": "Prune overlapping branches for canopy sunlight; prune dead twigs 5 cm below infection and incinerate them.",
+        "extension_source": "ICAR-CISH Central Institute for Subtropical Horticulture, Lucknow"
+    },
+    "Mango___Bacterial_Canker": {
+        "crop": "Mango (Aam)",
+        "disease": "Bacterial Canker",
+        "pathogen": "Xanthomonas citri pv. mangiferaeindicae (Bacteria)",
+        "severity": "High",
+        "symptoms": "Water-soaked polygonal angular black lesions restricted by leaf veins, accompanied by gummy exudate on twigs.",
+        "chemical_treatment": "Spray Streptocycline (200 ppm, approx 2 g in 10 L water) combined with Copper Oxychloride 50 WP (2.5 g/L).",
+        "organic_treatment": "Apply Bordeaux mixture (1%) or Copper Hydroxide (2.5 g/L). Avoid handling trees during rain.",
+        "prevention": "Plant windbreaks around orchards to prevent grit abrasion; disinfect harvesting and pruning tools with 70% alcohol.",
+        "extension_source": "ICAR-CISH Mango Pathology Bulletin"
+    },
+    "Mango___Cutting_Weevil": {
+        "crop": "Mango (Aam)",
+        "disease": "Leaf Cutting Weevil Damage",
+        "pathogen": "Deporaus marginatus (Insect Pest)",
+        "severity": "Medium",
+        "symptoms": "Fresh tender leaves cleanly severed at the petiole base as if cut with scissors; curled decaying shoots on ground.",
+        "chemical_treatment": "Foliar spray of Chlorpyrifos 20 EC (2 ml/L) or Profenophos 50 EC (1.5 ml/L) at flushing stage.",
+        "organic_treatment": "Spray 5% Neem Seed Kernel Extract (NSKE) or Beauveria bassiana (5 g/L) to deter weevil feeding.",
+        "prevention": "Collect and destroy all clipped leaves beneath trees; rake orchard basin to expose pupating larvae to birds and sun.",
+        "extension_source": "ICAR-NBAIR Agricultural Entomology Advisory"
+    },
+    "Mango___Die_Back": {
+        "crop": "Mango (Aam)",
+        "disease": "Die Back",
+        "pathogen": "Lasiodiplodia theobromae (Fungus)",
+        "severity": "High / Vascular",
+        "symptoms": "Progressive drying and withering of twigs from top downwards; leaves turn brown, roll inward, and remain attached to dead twigs.",
+        "chemical_treatment": "Spray Thiophanate-methyl 70 WP (1.5 g/L) or Carbendazim (1 g/L) post-pruning. Apply copper paste to cut surfaces.",
+        "organic_treatment": "Prune dead wood 3 inches below green boundary and apply cow-dung slurry paste enriched with Trichoderma.",
+        "prevention": "Avoid moisture stress during hot summer; maintain balanced zinc and boron nutrition; control stem borers promptly.",
+        "extension_source": "ICAR-CISH Die Back Management Guide"
+    },
+    "Mango___Gall_Midge": {
+        "crop": "Mango (Aam)",
+        "disease": "Gall Midge Infestation",
+        "pathogen": "Procontarinia matteiana (Insect Pest)",
+        "severity": "Medium",
+        "symptoms": "Wart-like small pimple galls protruding on both surfaces of leaves, leading to leaf curl, drying, and premature drop.",
+        "chemical_treatment": "Spray Imidacloprid 17.8 SL (0.5 ml/L) or Dimethoate 30 EC (1.5 ml/L) during emergence of new vegetative flushes.",
+        "organic_treatment": "Spray neem oil 10,000 ppm (3-5 ml/L) as a protective deterrent when tender shoots emerge.",
+        "prevention": "Deep summer plowing of tree basins to destroy pupae; install yellow sticky traps under tree canopy.",
+        "extension_source": "ICAR-IIHR Mango Pest Management Guidelines"
+    },
+    "Mango___Healthy": {
+        "crop": "Mango (Aam)",
+        "disease": "Healthy Foliage (No Disease Detected)",
+        "pathogen": "None",
+        "severity": "Healthy (Optimal)",
+        "symptoms": "Leathery glossy deep-green leaves with clean midribs and lateral veins, vigorous terminal buds, and no necrotic lesions.",
+        "chemical_treatment": "No fungicide or pesticide treatment needed.",
+        "organic_treatment": "Apply vermicompost or well-decomposed farmyard manure (FYM) around the canopy drip line twice a year.",
+        "prevention": "Maintain regular basin irrigation; avoid water stagnation near tree trunk; apply micronutrient foliar spray (Zinc, Boron) before flowering.",
+        "extension_source": "ICAR Good Agricultural Practices (GAP) for Mango"
+    },
+    "Mango___Powdery_Mildew": {
+        "crop": "Mango (Aam)",
+        "disease": "Powdery Mildew",
+        "pathogen": "Oidium mangiferae (Fungus)",
+        "severity": "High",
+        "symptoms": "White flour-like powdery fungal patches on young leaves, inflorescences, and fruitlets, resulting in distorted foliage and flower drop.",
+        "chemical_treatment": "Spray Wettable Sulfur 80 WDG (3 g/L) or Hexaconazole 5% EC (1 ml/L) or Dinocap 48 EC (1 ml/L).",
+        "organic_treatment": "Apply Potassium Bicarbonate (4 g/L) or 10,000 ppm neem oil (4 ml/L) during cool morning hours.",
+        "prevention": "Prune dense canopies to maximize interior airflow; monitor closely during cool cloudy days with high relative humidity.",
+        "extension_source": "ICAR-CISH Mango Powdery Mildew Advisory"
+    },
+    "Mango___Sooty_Mould": {
+        "crop": "Mango (Aam)",
+        "disease": "Sooty Mould",
+        "pathogen": "Capnodium mangiferae (Secondary Fungus growing on insect honeydew)",
+        "severity": "Medium",
+        "symptoms": "Velvety black soot-like coating covering leaf surfaces, blocking sunlight and reducing photosynthesis without direct tissue penetration.",
+        "chemical_treatment": "First control sap-sucking insects (hoppers/mealybugs): Spray Imidacloprid (0.5 ml/L). To strip mold, spray 2% starch solution (20 g starch boiled in 1 L water) which flakes off when dry.",
+        "organic_treatment": "Spray 5% Maida/Starch paste or fish oil rosin soap (25 g/L). Wash canopy with mild detergent solution.",
+        "prevention": "Keep mango hoppers and scales under control; avoid excess shade and damp orchard undergrowth.",
+        "extension_source": "ICAR-IIHR Plant Protection Bulletin"
+        
+    }
+
+
+    }
